@@ -1226,7 +1226,10 @@ function Home({onNav,user,setAuthMode}){
 // ── APP ───────────────────────────────────────────────────────
 export default function App(){
   const [page,setPage]=useState("home");
-  const [user,setUser]=useState(null);
+  const [user,setUser]=useState(()=>{
+  try{const u=localStorage.getItem("tp_user");return u?JSON.parse(u):null;}
+  catch{return null;}
+});
   const [authMode,setAuthMode]=useState(null);
   const [toast,setToast]=useState(null);
   const [viewId,setViewId]=useState(null);
@@ -1247,7 +1250,13 @@ export default function App(){
 
   const showToast=(msg,type="ok")=>setToast({msg,type});
 
-  const handleAuth=(userData)=>{setUser(userData);setPage("dashboard");showToast("Signed in!");};
+  const handleAuth=(userData)=>{
+  const u = {...userData, token: userData.token || userData.access_token};
+  setUser(u);
+  localStorage.setItem("tp_user", JSON.stringify(u));
+  setPage("dashboard");
+  showToast("Signed in!");
+};
 
   const viewTournament=(id)=>{
     if(!id||id==="undefined")return;
