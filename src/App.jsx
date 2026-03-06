@@ -1043,7 +1043,7 @@ function Dashboard({user,token,showToast,onViewTournament}){
 
   const handleCreate=async(body)=>{
     try{
-      const data=await sb.post(token,"tournaments",{...body,host_id:user.id});
+      const data=await sb.post(token,"tournaments",{...body,host_id: user?.id || null});
       const newT=Array.isArray(data)?data[0]:data;
       setShowCreate(false);showToast("Tournament created!");
       load();
