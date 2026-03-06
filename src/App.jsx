@@ -693,11 +693,16 @@ function AuthModal({mode,onClose,onAuth,showToast}){
       if(mode==="signup"){
         const r=await sb.signUp(email,pass,name);
         if(r.error){setErr(r.error.message);setLoading(false);return;}
-        showToast("Account created! Check your email or disable confirmation in Supabase.");
+        const r2=await sb.signIn(email,pass);
+        if(r2.access_token){
+          onAuth({token:r2.access_token,email,name:r2.user?.user_metadata?.full_name||name||email.split("@")[0],id:r2.user?.id});
+          onClose();return;
+        }
+        showToast("Account created! Please sign in.");
         onClose();
       }else{
         const r=await sb.signIn(email,pass);
-        if(r.error){setErr(r.error.message);setLoading(false);return;}
+        if(r.error||!r.access_token){setErr(r.error?.message||"Login failed. Check your credentials.");setLoading(false);return;}
         onAuth({token:r.access_token,email,name:r.user?.user_metadata?.full_name||email.split("@")[0],id:r.user?.id});
         onClose();
       }
@@ -1043,14 +1048,11 @@ function Dashboard({user,token,showToast,onViewTournament}){
 
   const handleCreate=async(body)=>{
     try{
-      console.log("USER:", user);
-      console.log("TOKEN:", token);
-      console.log("BODY:", {...body, host_id:user?.id || null});
-      const data=await sb.post(token,"tournaments",{...body,host_id:user?.id || null});
+      const data=await sb.post(token,"tournaments",{...body,host_id:user.id});
       const newT=Array.isArray(data)?data[0]:data;
       setShowCreate(false);showToast("Tournament created!");
-      load();
-if(newT?.id) onViewTournament(newT.id);
+      if(newT?.id)setTournaments(prev=>[newT,...prev]);
+      else load();
     }catch(e){showToast("Failed to create","err");}
   };
 
@@ -1226,10 +1228,7 @@ function Home({onNav,user,setAuthMode}){
 // ── APP ───────────────────────────────────────────────────────
 export default function App(){
   const [page,setPage]=useState("home");
-  const [user,setUser]=useState(()=>{
-  try{const u=localStorage.getItem("tp_user");return u?JSON.parse(u):null;}
-  catch{return null;}
-});
+  const [user,setUser]=useState(null);
   const [authMode,setAuthMode]=useState(null);
   const [toast,setToast]=useState(null);
   const [viewId,setViewId]=useState(null);
@@ -1250,13 +1249,7 @@ export default function App(){
 
   const showToast=(msg,type="ok")=>setToast({msg,type});
 
-  const handleAuth=(userData)=>{
-  const u = {...userData, token: userData.token || userData.access_token};
-  setUser(u);
-  localStorage.setItem("tp_user", JSON.stringify(u));
-  setPage("dashboard");
-  showToast("Signed in!");
-};
+  const handleAuth=(userData)=>{setUser(userData);setPage("dashboard");showToast("Signed in!");};
 
   const viewTournament=(id)=>{
     if(!id||id==="undefined")return;
